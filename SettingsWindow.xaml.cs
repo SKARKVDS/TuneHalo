@@ -34,6 +34,8 @@ public partial class SettingsWindow : Window
         HotkeysCheck.IsChecked = S.HotkeysEnabled;
         BubbleCheck.IsChecked = S.ShowBubble;
         AutoStartCheck.IsChecked = AutoStart.IsEnabled;
+        AutoUpdateCheck.IsChecked = S.AutoUpdate;
+        VersionText.Text = $"Version {Updater.Current.ToString(3)}. {App.Current.UpdateStatus}";
         RedirectBox.Text = SpotifyApi.RedirectUri;
         ClientIdBox.Text = S.SpotifyClientId ?? "";
         RenderLayout();
@@ -50,6 +52,7 @@ public partial class SettingsWindow : Window
             try { AutoStart.Set(AutoStartCheck.IsChecked == true); }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "TuneHalo"); }
         };
+        AutoUpdateCheck.Click += (_, _) => { S.AutoUpdate = AutoUpdateCheck.IsChecked == true; S.Save(); };
         DashboardLink.RequestNavigate += (_, e) => Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
         CopyButton.Click += (_, _) => { try { Clipboard.SetText(SpotifyApi.RedirectUri); CopyButton.Content = "Copié ✓"; } catch { } };
         ConnectButton.Click += async (_, _) =>

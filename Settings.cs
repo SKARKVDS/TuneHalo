@@ -19,6 +19,8 @@ public sealed class AppSettings
     public bool FirstRunDone { get; set; }
     public bool HotkeysEnabled { get; set; } = true;
     public HotkeyModifier Modifier { get; set; } = HotkeyModifier.CtrlAlt;
+    /// <summary>Install new releases automatically.</summary>
+    public bool AutoUpdate { get; set; } = true;
     /// <summary>Volume step in percent for the +/- hotkeys and the mouse wheel.</summary>
     public int VolumeStep { get; set; } = 5;
 

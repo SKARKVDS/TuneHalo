@@ -96,6 +96,12 @@ Télécharger `TuneHalo-Setup-<version>.exe` depuis la page [Releases](https://g
 
 L'installeur n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur », cliquer sur **Informations complémentaires › Exécuter quand même**.
 
+## Mises à jour automatiques
+
+La version installée vérifie la dernière release GitHub une minute après le démarrage, puis toutes les 4 h. Si elle est plus récente, l'installeur est téléchargé, son SHA-256 vérifié, puis TuneHalo est remplacé et relancé. Désactivable dans les paramètres ; recherche manuelle par le menu de la zone de notification. Une version de développement (`bin\`) ne se met jamais à jour seule.
+
+Pour publier : `git tag v1.2.0` puis `git push origin v1.2.0` (ou créer la release sur GitHub). Le workflow `.github/workflows/release.yml` compile l'installeur et l'attache à la release avec son `.sha256` ; sans ces deux fichiers, la release est ignorée. Les pré-releases et brouillons sont ignorés.
+
 ## Construire l'installeur
 
 Prérequis : .NET 10 SDK et Inno Setup 6 (`winget install JRSoftware.InnoSetup`).

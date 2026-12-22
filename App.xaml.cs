@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using WF = System.Windows.Forms;
 
 namespace TuneHalo;
@@ -62,6 +63,8 @@ public partial class App : Application
         _wheel = new MouseWheelHook(Dispatcher);
         _wheel.Notch += dir => _ = WheelVolumeAsync(dir);
         ApplySettings();
+        _started = true;
+        StartUpdates();
         if (!Settings.FirstRunDone) { Settings.FirstRunDone = true; Settings.Save(); OpenSettings(); }
 
         try { await Media.StartAsync(); }
@@ -76,7 +79,20 @@ public partial class App : Application
         if (_wheel?.Set(Settings.HotkeysEnabled, Settings.Modifier) == false)
             ShowError("Impossible d'activer le raccourci molette (hook souris refusé par Windows).");
 
-        if (Settings.ShowBubble) { _bubble ??= new BubbleWindow(); _bubble.Show(); }
+        if (Settings.ShowBubble)
+        {
+            bool reenabled = _started && _bubble is not { IsVisible: true };
+            _bubble ??= new BubbleWindow();
+            _bubble.Show();
+            if (reenabled)
+            {
+                // Turned on by the user: always reappear in the middle of the screen they clicked on.
+                WindowGuard.CenterOnCursorScreen(_bubble);
+                Settings.BubbleLeft = _bubble.Left;
+                Settings.BubbleTop = _bubble.Top;
+                Settings.Save();
+            }
+        }
         else { _bubble?.Hide(); _panel?.Hide(); }
     }
 
@@ -234,6 +250,63 @@ public partial class App : Application
         Shutdown();
     }
 
+    // ---- updates --------------------------------------------------------------
+
+    private static readonly TimeSpan UpdateInterval = TimeSpan.FromHours(4);
+    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private Updater _updater = null!;
+    private bool _updating;
+    private bool _started; // false while the saved bubble position is being restored at launch
+    /// <summary>Result of the last check, shown in the settings window.</summary>
+    public string UpdateStatus { get; private set; } = "";
+
+    private void StartUpdates()
+    {
+        _updater = new Updater("TuneHalo", "https://api.github.com/repos/SKARKVDS/TuneHalo/releases/latest");
+        UpdateStatus = Updater.IsInstalled ? "" : "Version de développement : pas de mise à jour automatique.";
+        _updateTimer.Tick += async (_, _) =>
+        {
+            _updateTimer.Interval = UpdateInterval;
+            if (Settings.AutoUpdate && Updater.IsInstalled) await UpdateAsync(manual: false);
+        };
+        _updateTimer.Start();
+    }
+
+    /// <summary>Installs the latest release if it is newer, then lets the installer restart the app.</summary>
+    public async Task UpdateAsync(bool manual)
+    {
+        if (_updating) return;
+        _updating = true;
+        try
+        {
+            var update = await _updater.CheckAsync(Updater.Current);
+            UpdateStatus = $"Dernière vérification à {DateTime.Now:HH:mm} : " + (update == null ? "à jour." : $"version {update.Version.ToString(3)} disponible.");
+            if (update == null || !Updater.IsInstalled)
+            {
+                if (manual) Notify(update == null ? $"Vous avez la dernière version ({Updater.Current.ToString(3)})."
+                    : $"Version {update.Version.ToString(3)} disponible, mais ceci est une version de développement : lancez l'installeur.");
+                return;
+            }
+            if (manual) Notify($"Téléchargement de la version {update.Version.ToString(3)}…");
+            string installer = await _updater.DownloadAsync(update);
+            if (!manual && (_settingsWindow != null || _panel is { IsVisible: true }))
+            {
+                _updateTimer.Interval = TimeSpan.FromMinutes(5); // in use: try again soon (the download is kept)
+                return;
+            }
+            Updater.Install(installer, AutoStart.IsEnabled);
+            Quit();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = $"Échec à {DateTime.Now:HH:mm} : {ex.Message}";
+            if (manual) Notify(ex.Message);
+        }
+        finally { _updating = false; }
+    }
+
+    private void Notify(string message) => _tray?.ShowBalloonTip(4000, "TuneHalo", message, WF.ToolTipIcon.Info);
+
     // ---- tray --------------------------------------------------------------------
 
     private void CreateTray()
@@ -245,6 +318,7 @@ public partial class App : Application
         _miBubble = new WF.ToolStripMenuItem("Bulle flottante", null, (_, _) => SetBubbleVisible(!Settings.ShowBubble));
         menu.Items.Add(_miBubble);
         menu.Items.Add("Paramètres et raccourcis…", null, (_, _) => OpenSettings());
+        menu.Items.Add("Rechercher une mise à jour", null, (_, _) => _ = UpdateAsync(manual: true));
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Quitter", null, (_, _) => Quit());
         menu.Opening += (_, _) => _miBubble.Checked = Settings.ShowBubble;

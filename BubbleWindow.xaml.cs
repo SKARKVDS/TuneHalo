@@ -14,6 +14,7 @@ public partial class BubbleWindow : Window
 {
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private TrackState _state = new();
+    private WindowGuard? _guard;
 
     public BubbleWindow()
     {
@@ -51,21 +52,15 @@ public partial class BubbleWindow : Window
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         var s = App.Current.Settings;
-        if (s.BubbleLeft is { } l && s.BubbleTop is { } t && IsOnScreen(l, t)) { Left = l; Top = t; }
+        if (s.BubbleLeft is { } l && s.BubbleTop is { } t) { Left = l; Top = t; }
         else
         {
             var wa = SystemParameters.WorkArea;
             Left = wa.Right - Width - 16;
             Top = wa.Top + wa.Height * 0.6;
         }
+        _guard ??= new WindowGuard(this, alwaysOnTop: true, () => (s.BubbleLeft, s.BubbleTop));
         Render(App.Current.Media.State);
-    }
-
-    private static bool IsOnScreen(double x, double y)
-    {
-        foreach (var sc in System.Windows.Forms.Screen.AllScreens)
-            if (sc.WorkingArea.Contains((int)x + 20, (int)y + 20)) return true;
-        return false;
     }
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)

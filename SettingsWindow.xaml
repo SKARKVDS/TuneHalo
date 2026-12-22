@@ -75,6 +75,8 @@
     <TextBlock Style="{StaticResource H}" Text="Général"/>
     <CheckBox x:Name="BubbleCheck" Content="Afficher la bulle flottante"/>
     <CheckBox x:Name="AutoStartCheck" Content="Lancer TuneHalo au démarrage de Windows"/>
+    <CheckBox x:Name="AutoUpdateCheck" Content="Installer automatiquement les mises à jour"/>
+    <TextBlock x:Name="VersionText" Style="{StaticResource Hint}"/>
 
     <Button x:Name="CloseButton" Style="{StaticResource FlatButton}" Content="Fermer" HorizontalAlignment="Right" Margin="0,16,0,0"/>
   </StackPanel>

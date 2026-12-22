@@ -1,0 +1,44 @@
+name: release
+
+# Pushing a tag "v1.2.3" (or publishing a release on a new tag) builds the installer and attaches
+# TuneHalo-Setup-1.2.3.exe + its SHA-256 to the release. Installed copies then update themselves.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and attach the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = $env:TAG -replace '^[vV]', ''
+          if ($v -notmatch '^\d+(\.\d+){1,3}$') { throw "Tag must look like v1.2.3 (got '$env:TAG')" }
+
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & .\installer\build-installer.ps1 -Version $v
+
+          $file = "installer\Output\TuneHalo-Setup-$v.exe"
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "$hash  $(Split-Path $file -Leaf)" | Out-File "$file.sha256" -Encoding ascii -NoNewline
+
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:TAG --verify-tag --title "TuneHalo $v" --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+          }
+          gh release upload $env:TAG $file "$file.sha256" --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed' }
