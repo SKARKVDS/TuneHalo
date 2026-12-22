@@ -5,6 +5,12 @@ name: release
 on:
   push:
     tags: ['v*']
+  # Fallback: build the release of an existing tag by hand (Actions > release > Run workflow).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag, e.g. v1.2.3
+        required: true
 
 permissions:
   contents: write
@@ -13,11 +19,13 @@ jobs:
   installer:
     runs-on: windows-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
